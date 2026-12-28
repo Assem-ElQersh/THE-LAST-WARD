@@ -17,6 +17,7 @@ export interface KeycardVisual {
 export class PropFactory {
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
+  private readonly blockerMeshes: THREE.Object3D[] = [];
 
   private readonly metalDark: THREE.MeshStandardMaterial;
   private readonly metalChrome: THREE.MeshStandardMaterial;
@@ -144,6 +145,7 @@ export class PropFactory {
     group.traverse((child) => {
       if (child instanceof THREE.Mesh) {
         child.userData.blocksInteraction = true;
+        this.blockerMeshes.push(child);
       }
     });
     return group;
@@ -746,7 +748,13 @@ export class PropFactory {
     return g;
   }
 
+
+  public getInteractionBlockers(): THREE.Object3D[] {
+    return this.blockerMeshes;
+  }
+
   public dispose(): void {
+    this.blockerMeshes.length = 0;
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
     this.geometries.length = 0;
