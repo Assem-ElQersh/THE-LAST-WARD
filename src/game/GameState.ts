@@ -228,8 +228,7 @@ export class GameStateManager {
 
   public beginEscape(): boolean {
     if (
-      (this.state.phase !== GamePhase.PLAYING &&
-        this.state.phase !== GamePhase.JUMPSCARE) ||
+      this.state.phase !== GamePhase.PLAYING ||
       !this.state.securityDoorUnlocked
     ) {
       return false;
