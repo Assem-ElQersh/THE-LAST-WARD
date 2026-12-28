@@ -63,15 +63,15 @@ export function computeObjective(state: {
   electricalRestored: boolean;
 }): string {
   if (state.securityDoorUnlocked) {
-    return 'Proceed down the security corridor and reach the exit';
+    return 'Proceed down the security corridor and reach the emergency exit';
   }
-  if (state.hasKeycard) {
-    return 'Return to Reception and unlock the North Security Door';
+  if (!state.hasKeycard) {
+    return 'Explore the West Patient Wing and find the Security Keycard';
   }
   if (!state.electricalRestored) {
-    return 'Explore the ward and locate the Security Keycard in the West Patient Wing';
+    return 'Reach the Electrical Room and restore auxiliary power';
   }
-  return 'Auxiliary power online — find the Security Keycard in the Patient Room';
+  return 'Return to Reception and unlock the North Security Door';
 }
 
 export function mapPhaseToBodyDatasetState(phase: GamePhase): string {
@@ -228,8 +228,9 @@ export class GameStateManager {
 
   public beginEscape(): boolean {
     if (
-      this.state.phase !== GamePhase.PLAYING &&
-      this.state.phase !== GamePhase.JUMPSCARE
+      (this.state.phase !== GamePhase.PLAYING &&
+        this.state.phase !== GamePhase.JUMPSCARE) ||
+      !this.state.securityDoorUnlocked
     ) {
       return false;
     }
@@ -251,7 +252,11 @@ export class GameStateManager {
   }
 
   public completeGame(): void {
-    if (this.state.phase === GamePhase.GAME_COMPLETED) return;
+    if (
+      this.state.phase !== GamePhase.ESCAPING ||
+      !this.state.securityDoorUnlocked ||
+      this.state.runSummary !== null
+    ) return;
     this.state.phase = GamePhase.GAME_COMPLETED;
     this.state.escapeProgress = 1;
     this.state.interactionPrompt = null;
@@ -270,25 +275,38 @@ export class GameStateManager {
     if (this.state.hasKeycard) return false;
     this.state.hasKeycard = true;
     this.state.objective = computeObjective(this.state);
+    this.emit();
     this.pushNotification('Security Keycard acquired — Level 2 Ward Access', 'success', 4.5);
     return true;
   }
 
   public unlockSecurityDoor(): boolean {
-    if (!this.state.hasKeycard) {
-      this.pushNotification('Locked. Requires a Security Keycard from the Patient Wing.', 'warning', 3.5);
+    if (this.state.securityDoorUnlocked) return true;
+    if (!this.state.hasKeycard || !this.state.electricalRestored) {
+      const missing = [
+        !this.state.hasKeycard ? 'Security Keycard' : null,
+        !this.state.electricalRestored ? 'auxiliary power' : null,
+      ].filter((item): item is string => item !== null);
+      this.pushNotification(
+        `Security Door locked. Required: ${missing.join(' and ')}.`,
+        'warning',
+        3.5,
+      );
       return false;
     }
-    if (this.state.securityDoorUnlocked) return true;
     this.state.securityDoorUnlocked = true;
     this.state.objective = computeObjective(this.state);
+    this.emit();
     this.pushNotification('Keycard accepted — Restricted Security Corridor unlocked', 'success', 4.0);
     return true;
   }
 
   public toggleElectricalPower(): boolean {
+    // Once the security door is unlocked, power is no longer a reversible prerequisite.
+    if (this.state.securityDoorUnlocked) return this.state.electricalRestored;
     this.state.electricalRestored = !this.state.electricalRestored;
     this.state.objective = computeObjective(this.state);
+    this.emit();
     this.pushNotification(
       this.state.electricalRestored
         ? 'Auxiliary breaker engaged — ward emergency circuits stabilized'
