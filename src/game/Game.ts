@@ -252,9 +252,10 @@ export class Game {
       return '[E] Push open Emergency Exit and escape';
     }
     if (door.locked && door.spec.requiresKeycard) {
-      return this.stateManager.getSnapshot().hasKeycard
-        ? '[E] Swipe keycard to unlock Security Door'
-        : '[E] Security Door (Locked — Keycard required)';
+      const progress = this.stateManager.getSnapshot();
+      if (!progress.hasKeycard) return '[E] Security Door (Locked — Keycard required)';
+      if (!progress.electricalRestored) return '[E] Security Door (Locked — Auxiliary power required)';
+      return '[E] Swipe keycard to unlock Security Door';
     }
     return door.targetOpen ? `[E] Close ${door.spec.label}` : `[E] Open ${door.spec.label}`;
   }
@@ -283,6 +284,13 @@ export class Game {
   }
 
   private beginEscapeSequence(): void {
+    const progress = this.stateManager.getSnapshot();
+    if (
+      !progress.securityDoorUnlocked ||
+      !isPointInAABB(this.player.position.x, this.player.position.z, EXIT_TRIGGER_ZONE)
+    ) {
+      return;
+    }
     if (!this.stateManager.beginEscape()) return;
     this.escapeTimer = 0;
     this.doors.forceOpen('door_exit');
@@ -488,7 +496,7 @@ export class Game {
       // Check center-screen raycast interactable
       const prompt = this.interaction.update(
         this.stateManager.canInteract(),
-        this.world.wallMeshes,
+        this.world.getInteractionBlockers(),
       );
       this.stateManager.setInteractionPrompt(prompt);
 
