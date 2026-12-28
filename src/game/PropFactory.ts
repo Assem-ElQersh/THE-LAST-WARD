@@ -143,7 +143,7 @@ export class PropFactory {
     group.rotation.y = placement.rotationY;
     group.name = placement.id;
     group.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
+      if (child instanceof THREE.Mesh && child.visible) {
         child.userData.blocksInteraction = true;
         this.blockerMeshes.push(child);
       }
