@@ -36,6 +36,7 @@ export class World {
   public readonly textures: ProceduralTextureLibrary;
   public readonly propFactory: PropFactory;
   public readonly wallMeshes: THREE.Object3D[] = [];
+  public readonly interactionBlockers: THREE.Object3D[] = [];
   public readonly keycardVisual: KeycardVisual;
   public readonly switchVisual: ElectricalSwitchVisual;
   public readonly documentEntries: DocumentWorldEntry[] = [];
@@ -95,6 +96,9 @@ export class World {
     for (const prop of PROPS) {
       const meshGroup = this.propFactory.createProp(prop);
       scene.add(meshGroup);
+      if (prop.collider) {
+        this.interactionBlockers.push(meshGroup);
+      }
     }
 
     // Emergency red wall sconce at Main Corridor / Reception archway (used in scare sequence)
@@ -498,6 +502,10 @@ export class World {
     g.add(bulb);
 
     this.scene.add(g);
+  }
+
+  public getInteractionBlockers(): THREE.Object3D[] {
+    return [...this.wallMeshes, ...this.interactionBlockers];
   }
 
   public setElectricalPower(restored: boolean): void {
