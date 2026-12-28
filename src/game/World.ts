@@ -505,7 +505,11 @@ export class World {
   }
 
   public getInteractionBlockers(): THREE.Object3D[] {
-    return [...this.wallMeshes, ...this.interactionBlockers];
+    return [
+      ...this.wallMeshes,
+      ...this.interactionBlockers,
+      ...this.propFactory.getInteractionBlockers(),
+    ];
   }
 
   public setElectricalPower(restored: boolean): void {
