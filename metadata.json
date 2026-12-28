@@ -1,0 +1,6 @@
+{
+  "name": "THE LAST WARD",
+  "description": "A first-person psychological horror game set inside an abandoned hospital at night. Explore the ward, restore power, find the security keycard, and escape.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

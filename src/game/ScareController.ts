@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import type { CollisionSystem } from './CollisionSystem';
+import type { AudioManager } from './AudioManager';
+import type { GameStateManager } from './GameState';
+import type { PlayerController } from './PlayerController';
+import type { World } from './World';
+import {
+  JUMPSCARE_SPAWN_POS,
+  JUMPSCARE_TRIGGER_ZONE,
+  isPointInAABB,
+} from './LevelData';
+
+const SCARE_DURATION = 1.45;
+const MIN_FORWARD_DOT = 0.68; // ~47 deg cone ensures apparition is clearly framed in view
+
+export class ScareController {
+  private armed = false;
+  private triggered = false;
+  private active = false;
+  private timer = 0;
+  private rumblePlayed = false;
+
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly camPos = new THREE.Vector3();
+  private readonly camForward = new THREE.Vector3();
+  private readonly targetPos = new THREE.Vector3(
+    JUMPSCARE_SPAWN_POS.x,
+    1.45, // apparition chest/face height
+    JUMPSCARE_SPAWN_POS.z,
+  );
+  private readonly toTarget = new THREE.Vector3();
+
+  constructor(
+    private world: World,
+    private collision: CollisionSystem,
+    private camera: THREE.PerspectiveCamera,
+    private player: PlayerController,
+    private audio: AudioManager,
+    private gameState: GameStateManager,
+  ) {}
+
+  public isActive(): boolean {
+    return this.active;
+  }
+
+  public getFlashlightFlicker(): number {
+    if (!this.active) return 0;
+    return Math.max(0, 1 - this.timer / SCARE_DURATION);
+  }
+
+  public update(dt: number, gameplayActive: boolean): void {
+    if (!gameplayActive) return;
+
+    // Handle active jumpscare sequence timeline
+    if (this.active) {
+      this.timer += dt;
+
+      // Subtle eerie sway while apparition stands in the corridor archway
+      const progress = Math.min(1, this.timer / SCARE_DURATION);
+      this.world.apparition.position.set(
+        JUMPSCARE_SPAWN_POS.x + Math.sin(this.timer * 24) * 0.025,
+        JUMPSCARE_SPAWN_POS.y,
+        JUMPSCARE_SPAWN_POS.z + progress * 0.45, // creeps slightly closer before vanishing
+      );
+
+      // Flash nearby red emergency light strongly during peak scare
+      const flashEnvelope = progress < 0.78 ? 1.0 : (1 - progress) / 0.22;
+      this.world.setScareFlash(flashEnvelope);
+
+      if (this.timer >= SCARE_DURATION) {
+        this.finishScare();
+      }
+      return;
+    }
+
+    if (this.triggered) return;
+
+    // 1. Arm scare when player enters the Main Entrance Corridor trigger zone
+    if (!this.armed) {
+      if (isPointInAABB(this.player.position.x, this.player.position.z, JUMPSCARE_TRIGGER_ZONE)) {
+        this.armed = true;
+        if (!this.rumblePlayed) {
+          this.rumblePlayed = true;
+          this.audio.playScareRumble();
+        }
+      }
+      return;
+    }
+
+    // 2. While armed, wait until the spawn point is valid AND clearly visible to the player
+    if (this.canPlayerSeeApparitionSpawn()) {
+      this.triggerScare();
+    }
+  }
+
+  /**
+   * Validates:
+   * - Predefined monster spawn is clear of solid level geometry.
+   * - Camera is within sensible corridor distance (2.2m to 10.5m).
+   * - Camera forward vector faces the spawn point (dot > 0.68).
+   * - Raycast against world wall geometry confirms unobstructed line of sight.
+   */
+  private canPlayerSeeApparitionSpawn(): boolean {
+    if (
+      this.collision.overlapsAnySolid(
+        JUMPSCARE_SPAWN_POS.x,
+        JUMPSCARE_SPAWN_POS.z,
+        0.32,
+      )
+    ) {
+      return false;
+    }
+
+    this.camera.getWorldPosition(this.camPos);
+    this.camera.getWorldDirection(this.camForward);
+
+    this.toTarget.subVectors(this.targetPos, this.camPos);
+    const dist = this.toTarget.length();
+    if (dist < 2.2 || dist > 10.5) return false;
+
+    this.toTarget.divideScalar(dist);
+    const dot = this.camForward.dot(this.toTarget);
+    if (dot < MIN_FORWARD_DOT) return false;
+
+    // Raycast against actual world wall geometry for visibility validation
+    this.raycaster.set(this.camPos, this.toTarget);
+    this.raycaster.far = dist - 0.15;
+    const hits = this.raycaster.intersectObjects(this.world.wallMeshes, false);
+    return hits.length === 0;
+  }
+
+  private triggerScare(): void {
+    if (!this.gameState.beginJumpscare()) return;
+
+    this.triggered = true;
+    this.active = true;
+    this.timer = 0;
+
+    // Position and reveal silhouette facing the player down the corridor
+    this.world.apparition.position.set(
+      JUMPSCARE_SPAWN_POS.x,
+      JUMPSCARE_SPAWN_POS.y,
+      JUMPSCARE_SPAWN_POS.z,
+    );
+    this.world.apparition.rotation.y = 0; // faces +Z down Main Entrance Corridor toward player
+    this.world.apparition.visible = true;
+
+    // Non-positional stereo horror stinger + subtle camera shake + red emergency flash
+    this.audio.playJumpscareStinger();
+    this.player.addShakeTrauma(0.68);
+    this.world.setScareFlash(1.0);
+  }
+
+  private finishScare(): void {
+    this.active = false;
+    this.world.apparition.visible = false;
+    this.world.setScareFlash(0);
+    this.gameState.endJumpscare();
+  }
+
+  public reset(): void {
+    this.armed = false;
+    this.triggered = false;
+    this.active = false;
+    this.timer = 0;
+    this.rumblePlayed = false;
+    this.world.apparition.visible = false;
+    this.world.setScareFlash(0);
+  }
+}

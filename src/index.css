@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --font-display: 'Barlow Condensed', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #080a09;
+  color: #d6dcd8;
+  font-family: var(--font-body);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-hud {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle atmospheric edge vignette without backdrop-filter */
+.ward-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 56%,
+    rgba(4, 7, 6, 0.58) 100%
+  );
+}
+
+.ward-scare-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0) 35%,
+    rgba(130, 14, 14, 0.52) 100%
+  );
+}
+
+/* Clean custom audio slider styling */
+input[type='range'].ward-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #27312c;
+  outline: none;
+}
+
+input[type='range'].ward-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #d8e0db;
+  border: 2px solid #992626;
+  cursor: pointer;
+}
+
+input[type='range'].ward-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: #d8e0db;
+  border: 2px solid #992626;
+  cursor: pointer;
+}
