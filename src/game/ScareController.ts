@@ -29,6 +29,9 @@ export class ScareController {
     JUMPSCARE_SPAWN_POS.z,
   );
   private readonly toTarget = new THREE.Vector3();
+  private readonly apparitionBounds = new THREE.Box3();
+  private readonly frustum = new THREE.Frustum();
+  private readonly projectionView = new THREE.Matrix4();
 
   constructor(
     private world: World,
@@ -122,10 +125,26 @@ export class ScareController {
     const dot = this.camForward.dot(this.toTarget);
     if (dot < MIN_FORWARD_DOT) return false;
 
-    // Raycast against actual world wall geometry for visibility validation
+    // Test the complete apparition's world-space bounds, not only its origin.
+    this.world.apparition.updateWorldMatrix(true, true);
+    this.apparitionBounds.setFromObject(this.world.apparition);
+    if (this.apparitionBounds.isEmpty()) return false;
+
+    // The full bounds must fit inside the camera frustum.
+    this.camera.updateMatrixWorld(true);
+    this.projectionView.multiplyMatrices(
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse,
+    );
+    this.frustum.setFromProjectionMatrix(this.projectionView);
+    if (!this.frustum.intersectsBox(this.apparitionBounds)) return false;
+
+    // Raycast through all geometry that can obstruct the player’s view.
+    // The apparition itself is hidden until after this validation.
     this.raycaster.set(this.camPos, this.toTarget);
     this.raycaster.far = dist - 0.15;
-    const hits = this.raycaster.intersectObjects(this.world.wallMeshes, false);
+    const blockers = this.world.getInteractionBlockers();
+    const hits = this.raycaster.intersectObjects(blockers, true);
     return hits.length === 0;
   }
 
