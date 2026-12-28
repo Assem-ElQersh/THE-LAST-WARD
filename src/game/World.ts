@@ -85,7 +85,7 @@ export class World {
     this.propFactory = new PropFactory(this.textures);
 
     // Dim cool/warm hemisphere environmental fill (prevents pitch-black unnavigable rooms)
-    this.hemiLight = new THREE.HemisphereLight(0x88a49c, 0x26211c, 0.58);
+    this.hemiLight = new THREE.HemisphereLight(0x88a49c, 0x26211c, 0.46);
     scene.add(this.hemiLight);
 
     // Build architectural shell (floors, ceilings, walls, trim, signage)
@@ -580,7 +580,7 @@ export class World {
       this.electricalLight.intensity = 7.8;
       this.receptionLight.intensity = 6.8;
       this.patientLight.intensity = 4.6;
-      this.hemiLight.intensity = 0.78;
+      this.hemiLight.intensity = 0.62;
       for (const m of this.auxTubeMaterials) {
         m.emissiveIntensity = 1.25;
       }
@@ -591,7 +591,7 @@ export class World {
       this.electricalLight.intensity = 2.4;
       this.receptionLight.intensity = 4.5;
       this.patientLight.intensity = 3.2;
-      this.hemiLight.intensity = 0.58;
+      this.hemiLight.intensity = 0.46;
       for (const m of this.auxTubeMaterials) {
         m.emissiveIntensity = 0.24;
       }

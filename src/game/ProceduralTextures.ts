@@ -592,6 +592,17 @@ export class ProceduralTextureLibrary {
     ctx.fillStyle = grad;
     ctx.fillRect(60, 80, 240, 220);
 
+    // Darkened perimeter corners suggest years of trapped moisture and ceiling dust.
+    const cornerPoints: [number, number][] = [[0, 0], [512, 0], [0, 512], [512, 512]];
+    for (const [cx, cy] of cornerPoints) {
+      const corner = ctx.createRadialGradient(cx, cy, 4, cx, cy, 178);
+      corner.addColorStop(0, 'rgba(17,21,19,0.30)');
+      corner.addColorStop(0.48, 'rgba(17,21,19,0.15)');
+      corner.addColorStop(1, 'rgba(17,21,19,0)');
+      ctx.fillStyle = corner;
+      ctx.fillRect(0, 0, 512, 512);
+    }
+
     return this.register(canvas, true, 3, 3);
   }
 
