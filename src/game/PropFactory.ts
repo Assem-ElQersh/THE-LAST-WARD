@@ -141,6 +141,11 @@ export class PropFactory {
     group.position.set(placement.x, 0, placement.z);
     group.rotation.y = placement.rotationY;
     group.name = placement.id;
+    group.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.userData.blocksInteraction = true;
+      }
+    });
     return group;
   }
 
@@ -557,6 +562,7 @@ export class PropFactory {
       this.trackMat(new THREE.MeshBasicMaterial({ visible: false })),
     );
     hitbox.position.y = 0.12;
+    hitbox.userData.interactionTarget = true;
     group.add(hitbox);
 
     return { group, hitbox };
@@ -610,6 +616,7 @@ export class PropFactory {
       this.trackMat(new THREE.MeshBasicMaterial({ visible: false })),
     );
     hitbox.position.z = 0.12;
+    hitbox.userData.interactionTarget = true;
     group.add(hitbox);
 
     return { group, leverPivot, indicatorMat, hitbox };
@@ -646,6 +653,7 @@ export class PropFactory {
       this.trackMat(new THREE.MeshBasicMaterial({ visible: false })),
     );
     hitbox.position.y = 0.1;
+    hitbox.userData.interactionTarget = true;
     group.add(hitbox);
 
     return { group, hitbox };
