@@ -331,6 +331,36 @@ export class World {
       this.scene.add(ceiling);
     }
 
+    // A few translucent, shared stain decals break up the otherwise repeated corridor flooring.
+    const stainMaterial = this.trackMat(
+      new THREE.MeshBasicMaterial({
+        map: this.textures.corridorStainOverlay,
+        color: 0x899087,
+        transparent: true,
+        opacity: 0.62,
+        alphaTest: 0.012,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const floorStains = [
+      { x: 0.42, z: 10.2, width: 0.92, depth: 1.5, rotation: 0.22 },
+      { x: -0.62, z: 6.55, width: 0.78, depth: 1.25, rotation: -0.34 },
+      { x: 0.28, z: 3.1, width: 0.94, depth: 1.35, rotation: 0.48 },
+    ];
+    for (const stain of floorStains) {
+      const decal = new THREE.Mesh(
+        this.trackGeo(new THREE.PlaneGeometry(stain.width, stain.depth)),
+        stainMaterial,
+      );
+      decal.rotation.set(-Math.PI / 2, 0, stain.rotation);
+      decal.position.set(stain.x, 0.024, stain.z);
+      decal.renderOrder = 1;
+      this.scene.add(decal);
+    }
+
     // Walls & doorway transoms with proportional horizontal UV tiling (no texture stretching)
     for (const seg of WALL_SEGMENTS) {
       const w = seg.maxX - seg.minX;

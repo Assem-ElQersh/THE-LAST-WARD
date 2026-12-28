@@ -38,6 +38,7 @@ export class ProceduralTextureLibrary {
   public readonly rustedMetalColor: THREE.CanvasTexture;
   public readonly rustedMetalRoughness: THREE.CanvasTexture;
   public readonly rustedMetalBump: THREE.CanvasTexture;
+  public readonly corridorStainOverlay: THREE.CanvasTexture;
 
   constructor(maxAnisotropy: number) {
     this.maxAnisotropy = Math.min(maxAnisotropy, 8);
@@ -75,6 +76,7 @@ export class ProceduralTextureLibrary {
     this.doorMetalBump = this.createDerivedMap(this.doorMetalColor, 'height', 128, 0.9, 0);
     this.rustedMetalRoughness = this.createDerivedMap(this.rustedMetalColor, 'roughness', 0.84, 0.13, 0.16);
     this.rustedMetalBump = this.createDerivedMap(this.rustedMetalColor, 'height', 128, 1.12, 0);
+    this.corridorStainOverlay = this.createStainOverlay();
   }
 
   private register(
@@ -192,6 +194,61 @@ export class ProceduralTextureLibrary {
         ? `rgba(145,76,42,${0.08 + rand() * 0.18})`
         : `rgba(${shade},${shade + 4},${shade + 5},0.12)`;
       ctx.fillRect(x, y, 1 + rand() * 3, 1 + rand() * 2);
+    }
+
+    return this.register(canvas, true, 1, 1);
+  }
+
+  /** Transparent shared overlay used by a few floor decals to break up repeated tile patterns. */
+  private createStainOverlay(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable while generating corridor stain overlay');
+    ctx.clearRect(0, 0, 512, 512);
+
+    let seed = 28741;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    for (let i = 0; i < 16; i++) {
+      const x = 35 + rand() * 442;
+      const y = 35 + rand() * 442;
+      const rx = 16 + rand() * 58;
+      const ry = 12 + rand() * 46;
+      const alpha = 0.12 + rand() * 0.13;
+      const stain = ctx.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry));
+      stain.addColorStop(0, `rgba(12,18,16,${alpha})`);
+      stain.addColorStop(0.55, `rgba(18,23,20,${alpha * 0.58})`);
+      stain.addColorStop(1, 'rgba(18,23,20,0)');
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((rand() - 0.5) * 0.9);
+      ctx.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+      ctx.fillStyle = stain;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(rx, ry), Math.max(rx, ry), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Fine runoff tails create directional wear rather than circular blotches.
+    for (let i = 0; i < 24; i++) {
+      const x = 30 + rand() * 452;
+      const y = rand() * 512;
+      const length = 12 + rand() * 68;
+      const grad = ctx.createLinearGradient(x, y, x + (rand() - 0.5) * 8, y + length);
+      grad.addColorStop(0, `rgba(12,18,16,${0.08 + rand() * 0.1})`);
+      grad.addColorStop(1, 'rgba(12,18,16,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1 + rand() * 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 8, y + length);
+      ctx.stroke();
     }
 
     return this.register(canvas, true, 1, 1);
