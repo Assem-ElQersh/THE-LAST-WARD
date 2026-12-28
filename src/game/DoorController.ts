@@ -137,6 +137,7 @@ export class DoorController {
       } else {
         hitbox.position.set(0, spec.height * 0.5, spec.width * 0.5);
       }
+      hitbox.userData.blocksInteraction = true;
       pivot.add(hitbox);
       scene.add(pivot);
 
