@@ -541,6 +541,14 @@ export class World {
     }
   }
 
+  public getInteractionBlockers(): THREE.Object3D[] {
+    return [
+      ...this.wallMeshes,
+      ...this.interactionBlockers,
+      ...this.propFactory.getInteractionBlockers(),
+    ];
+  }
+
   public setKeycardVisible(visible: boolean): void {
     this.keycardVisual.group.visible = visible;
   }
