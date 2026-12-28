@@ -10,6 +10,8 @@ import {
   PLAYER_RADIUS,
   PLAYER_SPAWN,
   getRoomNameAt,
+  EXIT_TRIGGER_ZONE,
+  isPointInAABB,
 } from './LevelData';
 import { GamePhase, GameStateManager } from './GameState';
 
@@ -105,13 +107,15 @@ test('GameStateManager enforces keycard inventory, one-shot scare, pause, and cl
   assert.equal(gsm.collectKeycard(), false);
   assert.equal(gsm.getSnapshot().hasKeycard, true);
 
-  // Now security door unlocks
-  assert.equal(gsm.unlockSecurityDoor(), true);
-  assert.equal(gsm.getSnapshot().securityDoorUnlocked, true);
+  // Keycard alone is insufficient: auxiliary power is mandatory too.
+  assert.equal(gsm.unlockSecurityDoor(), false);
+  assert.equal(gsm.getSnapshot().securityDoorUnlocked, false);
 
-  // Electrical switch toggles power
+  // Electrical switch toggles power, then both requirements allow unlocking.
   assert.equal(gsm.toggleElectricalPower(), true);
   assert.equal(gsm.getSnapshot().electricalRestored, true);
+  assert.equal(gsm.unlockSecurityDoor(), true);
+  assert.equal(gsm.getSnapshot().securityDoorUnlocked, true);
 
   // Jumpscare triggers strictly once
   assert.equal(gsm.beginJumpscare(), true);
@@ -127,9 +131,12 @@ test('GameStateManager enforces keycard inventory, one-shot scare, pause, and cl
   gsm.resume();
   assert.equal(gsm.getPhase(), GamePhase.PLAYING);
 
-  // Complete game captures run summary
+  // Completion is gated: it cannot occur before the exit sequence starts.
   gsm.tick(42.4);
-  gsm.beginEscape();
+  gsm.completeGame();
+  assert.equal(gsm.getPhase(), GamePhase.PLAYING);
+  assert.equal(gsm.beginEscape(), true);
+  assert.equal(gsm.beginEscape(), false);
   gsm.completeGame();
   assert.equal(gsm.getPhase(), GamePhase.GAME_COMPLETED);
   assert.equal(gsm.getSnapshot().runSummary?.clearTimeSeconds, 42);
@@ -147,4 +154,95 @@ test('GameStateManager enforces keycard inventory, one-shot scare, pause, and cl
   assert.equal(reset.elapsedSeconds, 0);
   assert.equal(reset.audio.masterVolume, 0.4);
   assert.equal(reset.audio.muted, true);
+});
+
+
+test('objective follows the required keycard -> power -> security door -> exit sequence', () => {
+  const gsm = new GameStateManager();
+  assert.match(gsm.getSnapshot().objective, /Keycard/i);
+
+  gsm.startGame();
+  gsm.collectKeycard();
+  assert.match(gsm.getSnapshot().objective, /Electrical Room.*power/i);
+
+  gsm.toggleElectricalPower();
+  assert.match(gsm.getSnapshot().objective, /Reception.*Security Door/i);
+
+  gsm.unlockSecurityDoor();
+  assert.match(gsm.getSnapshot().objective, /security corridor.*exit/i);
+});
+
+test('security door cannot unlock with only one prerequisite', () => {
+  const keycardOnly = new GameStateManager();
+  keycardOnly.startGame();
+  keycardOnly.collectKeycard();
+  assert.equal(keycardOnly.unlockSecurityDoor(), false);
+
+  const powerOnly = new GameStateManager();
+  powerOnly.startGame();
+  powerOnly.toggleElectricalPower();
+  assert.equal(powerOnly.unlockSecurityDoor(), false);
+
+  const ready = new GameStateManager();
+  ready.startGame();
+  ready.collectKeycard();
+  ready.toggleElectricalPower();
+  assert.equal(ready.unlockSecurityDoor(), true);
+});
+
+test('exit requires the security door progression state and a physical exit-zone position', () => {
+  assert.equal(isPointInAABB(0, -15.6, EXIT_TRIGGER_ZONE), true);
+  assert.equal(isPointInAABB(4, -15.6, EXIT_TRIGGER_ZONE), false);
+
+  const gsm = new GameStateManager();
+  gsm.startGame();
+  assert.equal(gsm.beginEscape(), false);
+
+  gsm.collectKeycard();
+  gsm.toggleElectricalPower();
+  gsm.unlockSecurityDoor();
+  assert.equal(gsm.beginEscape(), true);
+  assert.equal(gsm.getPhase(), GamePhase.ESCAPING);
+});
+
+test('escape completion is idempotent and requires ESCAPING phase', () => {
+  const gsm = new GameStateManager();
+  gsm.startGame();
+  gsm.completeGame();
+  assert.equal(gsm.getPhase(), GamePhase.PLAYING);
+
+  gsm.collectKeycard();
+  gsm.toggleElectricalPower();
+  gsm.unlockSecurityDoor();
+  assert.equal(gsm.beginEscape(), true);
+  gsm.completeGame();
+  assert.equal(gsm.getPhase(), GamePhase.GAME_COMPLETED);
+  const firstSummary = gsm.getSnapshot().runSummary;
+  gsm.completeGame();
+  assert.deepEqual(gsm.getSnapshot().runSummary, firstSummary);
+});
+
+test('documents remain optional for completing the level', () => {
+  const gsm = new GameStateManager();
+  gsm.startGame();
+  gsm.collectKeycard();
+  gsm.toggleElectricalPower();
+  assert.equal(gsm.unlockSecurityDoor(), true);
+  assert.equal(gsm.getSnapshot().documentsReadIds.length, 0);
+  assert.equal(gsm.beginEscape(), true);
+  gsm.completeGame();
+  assert.equal(gsm.getPhase(), GamePhase.GAME_COMPLETED);
+  assert.equal(gsm.getSnapshot().runSummary?.documentsRead, 0);
+});
+
+test('turning auxiliary power off again does not revoke an unlocked security door', () => {
+  const gsm = new GameStateManager();
+  gsm.startGame();
+  gsm.collectKeycard();
+  gsm.toggleElectricalPower();
+  gsm.unlockSecurityDoor();
+  assert.equal(gsm.getSnapshot().securityDoorUnlocked, true);
+  assert.equal(gsm.toggleElectricalPower(), true);
+  assert.equal(gsm.getSnapshot().electricalRestored, true);
+  assert.equal(gsm.getSnapshot().securityDoorUnlocked, true);
 });
