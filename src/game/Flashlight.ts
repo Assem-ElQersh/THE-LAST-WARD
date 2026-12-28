@@ -9,8 +9,10 @@ export class Flashlight {
   private swayTime = 0;
   private readonly baseIntensity = 18.0;
   private readonly fillIntensity = 1.15;
+  private readonly cookieTexture: THREE.CanvasTexture;
 
-  constructor(camera: THREE.PerspectiveCamera, isSoftwareGl: boolean) {
+  constructor(private readonly camera: THREE.PerspectiveCamera, isSoftwareGl: boolean) {
+    this.cookieTexture = this.createCookieTexture();
     this.light = new THREE.SpotLight(
       0xfff1dc, // warm tungsten-white flashlight beam
       this.baseIntensity,
@@ -20,6 +22,7 @@ export class Flashlight {
       1.6, // distance decay
     );
     this.light.position.set(0.18, -0.16, -0.15);
+    this.light.map = this.cookieTexture;
 
     if (!isSoftwareGl) {
       this.light.castShadow = true;
@@ -41,6 +44,57 @@ export class Flashlight {
     this.fillLight = new THREE.PointLight(0xeef5ec, this.fillIntensity, 5.5, 1.8);
     this.fillLight.position.set(0.12, -0.1, -0.35);
     camera.add(this.fillLight);
+  }
+
+  private createCookieTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable while generating flashlight cookie');
+
+    const center = 128;
+    const beam = ctx.createRadialGradient(center, center, 10, center, center, 126);
+    beam.addColorStop(0, 'rgba(255,255,255,0.96)');
+    beam.addColorStop(0.48, 'rgba(255,255,255,0.90)');
+    beam.addColorStop(0.78, 'rgba(230,238,232,0.76)');
+    beam.addColorStop(0.94, 'rgba(150,170,160,0.34)');
+    beam.addColorStop(1, 'rgba(20,30,28,0.02)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(0, 0, 256, 256);
+
+    for (const [radius, alpha, width] of [[74, 0.035, 1.2], [102, 0.045, 1.4], [119, 0.035, 1.0]] as const) {
+      ctx.beginPath();
+      ctx.arc(center, center, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(26,38,34,${alpha})`;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    let seed = 73421;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < 180; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const alpha = 0.012 + rand() * 0.035;
+      ctx.fillStyle = `rgba(20,28,25,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 0.35 + rand() * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
   }
 
   public toggle(): boolean {
@@ -86,5 +140,13 @@ export class Flashlight {
   public reset(): void {
     this.swayTime = 0;
     this.setEnabled(true);
+  }
+
+  public dispose(): void {
+    this.light.map = null;
+    this.camera.remove(this.light);
+    this.camera.remove(this.fillLight);
+    this.camera.remove(this.target);
+    this.cookieTexture.dispose();
   }
 }

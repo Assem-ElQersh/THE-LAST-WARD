@@ -20,6 +20,7 @@ import {
   isPointInAABB,
 } from './LevelData';
 import { PlayerController } from './PlayerController';
+import { PostProcessing } from './PostProcessing';
 import { ScareController } from './ScareController';
 import { World } from './World';
 
@@ -53,6 +54,7 @@ export class Game {
   private readonly interaction: InteractionSystem;
   private readonly scare: ScareController;
   private readonly audio: AudioManager;
+  private readonly postProcessing: PostProcessing | null;
 
   private readonly container: HTMLElement;
   private frameId = 0;
@@ -86,7 +88,7 @@ export class Game {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -104,6 +106,23 @@ export class Game {
     this.world = new World(this.scene, this.renderer);
     this.doors = new DoorController(this.scene, this.collision, this.world.textures);
     this.flashlight = new Flashlight(this.camera, this.isSoftwareGl);
+
+    let postProcessing: PostProcessing | null = null;
+    if (!this.isSoftwareGl) {
+      try {
+        postProcessing = new PostProcessing(
+          this.renderer,
+          this.scene,
+          this.camera,
+          width,
+          height,
+        );
+      } catch {
+        // Keep the direct renderer path if post-processing cannot initialize.
+        postProcessing = null;
+      }
+    }
+    this.postProcessing = postProcessing;
 
     this.player = new PlayerController(
       this.camera,
@@ -179,7 +198,7 @@ export class Game {
     }
 
     this.lastTimestamp = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    this.renderFrame();
     this.scheduleNextFrame();
   }
 
@@ -380,6 +399,7 @@ export class Game {
     this.flashlight.reset();
     this.interaction.clear();
     this.scare.reset();
+    this.postProcessing?.reset();
     this.audio.reset();
     this.escapeTimer = 0;
   }
@@ -459,7 +479,21 @@ export class Game {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
+    this.postProcessing?.resize(width, height);
+  }
+
+  /** Allows a settings UI to bypass full-screen passes on lower-end hardware. */
+  public setPostProcessingEnabled(enabled: boolean): void {
+    this.postProcessing?.setEnabled(enabled);
+  }
+
+  private renderFrame(): void {
+    if (this.postProcessing) {
+      this.postProcessing.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   private tick(now: number): void {
@@ -534,7 +568,8 @@ export class Game {
       // Frozen simulation during pause / completion
     }
 
-    this.renderer.render(this.scene, this.camera);
+    this.postProcessing?.update(dt, this.scare.getVisualIntensity());
+    this.renderFrame();
     this.scheduleNextFrame();
   }
 
@@ -601,6 +636,8 @@ export class Game {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestoredBound);
 
     this.player.dispose();
+    this.flashlight.dispose();
+    this.postProcessing?.dispose();
     this.doors.dispose();
     this.world.dispose();
     this.audio.dispose();

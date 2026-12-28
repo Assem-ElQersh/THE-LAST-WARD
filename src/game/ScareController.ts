@@ -13,6 +13,12 @@ import {
 const SCARE_DURATION = 1.45;
 const MIN_FORWARD_DOT = 0.68; // ~47 deg cone ensures apparition is clearly framed in view
 
+export interface ScareVisualIntensity {
+  chromaticSpike: number;
+  vignetteBoost: number;
+  flickerIntensity: number;
+}
+
 export class ScareController {
   private armed = false;
   private triggered = false;
@@ -49,6 +55,20 @@ export class ScareController {
   public getFlashlightFlicker(): number {
     if (!this.active) return 0;
     return Math.max(0, 1 - this.timer / SCARE_DURATION);
+  }
+
+  /** Rendering-only feedback. Gameplay progression remains independent of rendering. */
+  public getVisualIntensity(): ScareVisualIntensity {
+    if (!this.active) {
+      return { chromaticSpike: 0, vignetteBoost: 0, flickerIntensity: 0 };
+    }
+    const progress = Math.min(1, this.timer / SCARE_DURATION);
+    const envelope = progress < 0.78 ? 1 : Math.max(0, (1 - progress) / 0.22);
+    return {
+      chromaticSpike: 0.48 * envelope,
+      vignetteBoost: 0.32 * envelope,
+      flickerIntensity: this.getFlashlightFlicker(),
+    };
   }
 
   public update(dt: number, gameplayActive: boolean): void {

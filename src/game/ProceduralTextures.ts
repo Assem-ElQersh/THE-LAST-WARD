@@ -19,6 +19,26 @@ export class ProceduralTextureLibrary {
   public readonly keycardColor: THREE.CanvasTexture;
   public readonly documentColor: THREE.CanvasTexture;
 
+  public readonly wardWallRoughness: THREE.CanvasTexture;
+  public readonly utilityWallRoughness: THREE.CanvasTexture;
+  public readonly utilityWallBump: THREE.CanvasTexture;
+  public readonly securityWallRoughness: THREE.CanvasTexture;
+  public readonly securityWallBump: THREE.CanvasTexture;
+  public readonly linoleumFloorRoughness: THREE.CanvasTexture;
+  public readonly utilityFloorRoughness: THREE.CanvasTexture;
+  public readonly utilityFloorBump: THREE.CanvasTexture;
+  public readonly securityFloorRoughness: THREE.CanvasTexture;
+  public readonly securityFloorBump: THREE.CanvasTexture;
+  public readonly ceilingRoughness: THREE.CanvasTexture;
+  public readonly ceilingBump: THREE.CanvasTexture;
+  public readonly doorWoodRoughness: THREE.CanvasTexture;
+  public readonly doorWoodBump: THREE.CanvasTexture;
+  public readonly doorMetalRoughness: THREE.CanvasTexture;
+  public readonly doorMetalBump: THREE.CanvasTexture;
+  public readonly rustedMetalColor: THREE.CanvasTexture;
+  public readonly rustedMetalRoughness: THREE.CanvasTexture;
+  public readonly rustedMetalBump: THREE.CanvasTexture;
+
   constructor(maxAnisotropy: number) {
     this.maxAnisotropy = Math.min(maxAnisotropy, 8);
 
@@ -35,6 +55,26 @@ export class ProceduralTextureLibrary {
     this.doorMetalColor = this.createDoorTexture('#3b4145', '#23282b', true);
     this.keycardColor = this.createKeycardTexture();
     this.documentColor = this.createDocumentTexture();
+
+    this.rustedMetalColor = this.createRustedMetalTexture();
+    this.wardWallRoughness = this.createDerivedMap(this.wardWallColor, 'roughness', 0.93, 0.055, 0.82);
+    this.utilityWallRoughness = this.createDerivedMap(this.utilityWallColor, 'roughness', 0.91, 0.07, 0.62);
+    this.utilityWallBump = this.createDerivedMap(this.utilityWallColor, 'height', 128, 0.72, 0);
+    this.securityWallRoughness = this.createDerivedMap(this.securityWallColor, 'roughness', 0.59, 0.13, 0.22);
+    this.securityWallBump = this.createDerivedMap(this.securityWallColor, 'height', 128, 0.92, 0);
+    this.linoleumFloorRoughness = this.createDerivedMap(this.linoleumFloorColor, 'roughness', 0.78, 0.12, 0.96);
+    this.utilityFloorRoughness = this.createDerivedMap(this.utilityFloorColor, 'roughness', 0.91, 0.06, 0.68);
+    this.utilityFloorBump = this.createDerivedMap(this.utilityFloorColor, 'height', 128, 0.7, 0);
+    this.securityFloorRoughness = this.createDerivedMap(this.securityFloorColor, 'roughness', 0.5, 0.16, 0.28);
+    this.securityFloorBump = this.createDerivedMap(this.securityFloorColor, 'height', 128, 0.82, 0);
+    this.ceilingRoughness = this.createDerivedMap(this.ceilingColor, 'roughness', 0.95, 0.035, 0.5);
+    this.ceilingBump = this.createDerivedMap(this.ceilingColor, 'height', 128, 0.52, 0);
+    this.doorWoodRoughness = this.createDerivedMap(this.doorWoodColor, 'roughness', 0.86, 0.09, 0.42);
+    this.doorWoodBump = this.createDerivedMap(this.doorWoodColor, 'height', 128, 0.7, 0);
+    this.doorMetalRoughness = this.createDerivedMap(this.doorMetalColor, 'roughness', 0.56, 0.16, 0.24);
+    this.doorMetalBump = this.createDerivedMap(this.doorMetalColor, 'height', 128, 0.9, 0);
+    this.rustedMetalRoughness = this.createDerivedMap(this.rustedMetalColor, 'roughness', 0.84, 0.13, 0.16);
+    this.rustedMetalBump = this.createDerivedMap(this.rustedMetalColor, 'height', 128, 1.12, 0);
   }
 
   private register(
@@ -52,6 +92,109 @@ export class ProceduralTextureLibrary {
     tex.needsUpdate = true;
     this.textures.push(tex);
     return tex;
+  }
+
+  /**
+   * Builds a reusable grayscale roughness or height map from an existing albedo.
+   * The same canvas is shared by all meshes using the corresponding surface family.
+   */
+  private createDerivedMap(
+    source: THREE.CanvasTexture,
+    kind: 'roughness' | 'height',
+    base: number,
+    variation: number,
+    wetStrength: number,
+  ): THREE.CanvasTexture {
+    const sourceCanvas = source.image as HTMLCanvasElement;
+    const canvas = document.createElement('canvas');
+    canvas.width = sourceCanvas.width;
+    canvas.height = sourceCanvas.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable while generating material maps');
+    ctx.drawImage(sourceCanvas, 0, 0, canvas.width, canvas.height);
+
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = pixels.data;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        const luminance = data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
+        let value: number;
+
+        if (kind === 'roughness') {
+          value = base + ((luminance - 128) / 128) * variation;
+          const stainWave =
+            Math.sin(x * 0.019 + Math.sin(y * 0.013)) *
+            Math.sin(y * 0.027 + Math.cos(x * 0.011));
+          const wetMask = Math.pow(Math.max(0, (stainWave - 0.24) / 0.76), 2.2) * wetStrength;
+          if (wetMask > 0.015) {
+            const wetPatchRoughness = 0.09 + 0.12 * (1 - wetMask / Math.max(wetStrength, 0.001));
+            value = THREE.MathUtils.lerp(value, wetPatchRoughness, wetMask);
+          }
+        } else {
+          value = 128 + (luminance - 128) * variation;
+        }
+
+        const channel = Math.round(THREE.MathUtils.clamp(value * (kind === 'roughness' ? 255 : 1), 0, 255));
+        data[i] = channel;
+        data[i + 1] = channel;
+        data[i + 2] = channel;
+        data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    return this.register(canvas, false, source.repeat.x, source.repeat.y);
+  }
+
+  private createRustedMetalTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable while generating rust texture');
+
+    ctx.fillStyle = '#353b3c';
+    ctx.fillRect(0, 0, 512, 512);
+    let seed = 99173;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    for (let i = 0; i < 180; i++) {
+      const x = rand() * 512;
+      const y = rand() * 512;
+      const radius = 3 + rand() * 22;
+      const grad = ctx.createRadialGradient(x, y, 1, x, y, radius);
+      grad.addColorStop(0, rand() > 0.5 ? 'rgba(126,67,39,0.78)' : 'rgba(93,57,39,0.62)');
+      grad.addColorStop(0.55, 'rgba(105,67,44,0.38)');
+      grad.addColorStop(1, 'rgba(105,67,44,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+
+    ctx.strokeStyle = 'rgba(12,16,17,0.34)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 70; i++) {
+      const x = rand() * 512;
+      const y = rand() * 512;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rand() - 0.5) * 70, y + 2 + rand() * 18);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < 2200; i++) {
+      const x = rand() * 512;
+      const y = rand() * 512;
+      const shade = Math.floor(40 + rand() * 48);
+      ctx.fillStyle = rand() > 0.72
+        ? `rgba(145,76,42,${0.08 + rand() * 0.18})`
+        : `rgba(${shade},${shade + 4},${shade + 5},0.12)`;
+      ctx.fillRect(x, y, 1 + rand() * 3, 1 + rand() * 2);
+    }
+
+    return this.register(canvas, true, 1, 1);
   }
 
   private createWardWallTexture(isBump: boolean): THREE.CanvasTexture {

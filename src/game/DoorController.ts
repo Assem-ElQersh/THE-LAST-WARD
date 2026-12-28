@@ -34,24 +34,33 @@ export class DoorController {
     const woodDoorMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: textures.doorWoodColor,
+        roughnessMap: textures.doorWoodRoughness,
+        bumpMap: textures.doorWoodBump,
+        bumpScale: 0.018,
         color: 0xffffff,
-        roughness: 0.68,
+        roughness: 0.86,
         metalness: 0.15,
       }),
     );
     const securityDoorMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: textures.doorMetalColor,
+        roughnessMap: textures.doorMetalRoughness,
+        bumpMap: textures.doorMetalBump,
+        bumpScale: 0.02,
         color: 0xffffff,
-        roughness: 0.42,
+        roughness: 0.58,
         metalness: 0.58,
       }),
     );
     const exitDoorMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: textures.doorMetalColor,
+        roughnessMap: textures.doorMetalRoughness,
+        bumpMap: textures.doorMetalBump,
+        bumpScale: 0.02,
         color: 0x9cb5a8,
-        roughness: 0.45,
+        roughness: 0.62,
         metalness: 0.5,
       }),
     );

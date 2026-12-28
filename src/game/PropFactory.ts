@@ -34,13 +34,28 @@ export class PropFactory {
 
   constructor(private textures: ProceduralTextureLibrary) {
     this.metalDark = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x2c3234, roughness: 0.45, metalness: 0.72 }),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: this.textures.rustedMetalColor,
+        roughnessMap: this.textures.rustedMetalRoughness,
+        bumpMap: this.textures.rustedMetalBump,
+        bumpScale: 0.018,
+        roughness: 0.78,
+        metalness: 0.62,
+      }),
     );
     this.metalChrome = this.trackMat(
       new THREE.MeshStandardMaterial({ color: 0x8e999b, roughness: 0.24, metalness: 0.85 }),
     );
     this.paintedHospitalGreen = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x4b5e54, roughness: 0.68, metalness: 0.15 }),
+      new THREE.MeshStandardMaterial({
+        color: 0x4b5e54,
+        roughnessMap: this.textures.wardWallRoughness,
+        bumpMap: this.textures.wardWallBump,
+        bumpScale: 0.012,
+        roughness: 0.88,
+        metalness: 0.08,
+      }),
     );
     this.mattressMat = this.trackMat(
       new THREE.MeshStandardMaterial({ color: 0x8d8e83, roughness: 0.92, metalness: 0.02 }),

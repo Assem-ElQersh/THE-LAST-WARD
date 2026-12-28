@@ -50,6 +50,7 @@ export class World {
   private readonly securityRedLight: THREE.PointLight;
   private readonly patientLight: THREE.PointLight;
   private readonly exitGlowLight: THREE.PointLight;
+  private readonly scareRimLight: THREE.PointLight;
   private readonly hemiLight: THREE.HemisphereLight;
 
   private readonly flickerFixtures: FlickerFixture[] = [];
@@ -70,7 +71,7 @@ export class World {
     // Atmospheric dark hospital fog matching scene background
     const fogColor = new THREE.Color(0x090d0c);
     scene.background = fogColor;
-    scene.fog = new THREE.FogExp2(0x090d0c, 0.088);
+    scene.fog = new THREE.FogExp2(0x090d0c, 0.072);
 
     // Procedural RoomEnvironment PMREM so metallic hospital steel/chrome never reflects black void
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -149,6 +150,15 @@ export class World {
     this.exitGlowLight.position.set(0, 2.5, -14.6);
     scene.add(this.exitGlowLight);
 
+    // Cold, unshadowed backlight separates the apparition silhouette from the dark corridor.
+    this.scareRimLight = new THREE.PointLight(0x7897ad, 0, 4.6, 1.8);
+    this.scareRimLight.position.set(
+      JUMPSCARE_SPAWN_POS.x,
+      2.0,
+      JUMPSCARE_SPAWN_POS.z - 0.95,
+    );
+    scene.add(this.scareRimLight);
+
     // Interactive pickups & devices
     this.keycardVisual = this.propFactory.createKeycardPickup(
       KEYCARD_POSITION.x,
@@ -219,34 +229,44 @@ export class World {
     const linoleumMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.linoleumFloorColor,
+        roughnessMap: this.textures.linoleumFloorRoughness,
         bumpMap: this.textures.linoleumFloorBump,
-        bumpScale: 0.015,
+        bumpScale: 0.022,
         color: 0xffffff,
-        roughness: 0.72,
+        roughness: 0.78,
         metalness: 0.05,
       }),
     );
     const utilityFloorMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.utilityFloorColor,
+        roughnessMap: this.textures.utilityFloorRoughness,
+        bumpMap: this.textures.utilityFloorBump,
+        bumpScale: 0.018,
         color: 0xffffff,
-        roughness: 0.88,
+        roughness: 0.91,
         metalness: 0.06,
       }),
     );
     const securityFloorMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.securityFloorColor,
+        roughnessMap: this.textures.securityFloorRoughness,
+        bumpMap: this.textures.securityFloorBump,
+        bumpScale: 0.02,
         color: 0xffffff,
-        roughness: 0.52,
+        roughness: 0.58,
         metalness: 0.35,
       }),
     );
     const ceilingMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.ceilingColor,
+        roughnessMap: this.textures.ceilingRoughness,
+        bumpMap: this.textures.ceilingBump,
+        bumpScale: 0.012,
         color: 0xffffff,
-        roughness: 0.92,
+        roughness: 0.95,
         metalness: 0.02,
       }),
     );
@@ -254,26 +274,33 @@ export class World {
     const wardWallMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.wardWallColor,
+        roughnessMap: this.textures.wardWallRoughness,
         bumpMap: this.textures.wardWallBump,
-        bumpScale: 0.02,
+        bumpScale: 0.024,
         color: 0xffffff,
-        roughness: 0.84,
+        roughness: 0.9,
         metalness: 0.04,
       }),
     );
     const utilityWallMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.utilityWallColor,
+        roughnessMap: this.textures.utilityWallRoughness,
+        bumpMap: this.textures.utilityWallBump,
+        bumpScale: 0.02,
         color: 0xffffff,
-        roughness: 0.9,
+        roughness: 0.92,
         metalness: 0.08,
       }),
     );
     const securityWallMat = this.trackMat(
       new THREE.MeshStandardMaterial({
         map: this.textures.securityWallColor,
+        roughnessMap: this.textures.securityWallRoughness,
+        bumpMap: this.textures.securityWallBump,
+        bumpScale: 0.018,
         color: 0xffffff,
-        roughness: 0.56,
+        roughness: 0.62,
         metalness: 0.42,
       }),
     );
@@ -546,7 +573,7 @@ export class World {
   }
 
   public setScareFlash(intensity: number): void {
-    this.scareFlashIntensity = intensity;
+    this.scareFlashIntensity = THREE.MathUtils.clamp(intensity, 0, 1);
   }
 
   public update(dt: number): void {
@@ -566,8 +593,12 @@ export class World {
       const wave =
         Math.sin(this.time * 13.5 + fx.phase) *
         Math.sin(this.time * 27.3 + fx.phase * 2.1);
-      const drop = wave > 0.55 ? 0.12 : 1.0;
-      fx.tubeMat.emissiveIntensity = fx.baseIntensity * drop;
+      const irregularSurge =
+        Math.sin(this.time * 4.7 + fx.phase * 1.31) *
+        Math.sin(this.time * 8.9 + fx.phase * 0.73);
+      const dropout = wave > 0.58 + irregularSurge * 0.035;
+      const shimmer = 0.86 + (Math.sin(this.time * 9.1 + fx.phase) + 1) * 0.07;
+      fx.tubeMat.emissiveIntensity = fx.baseIntensity * (dropout ? 0.12 : shimmer);
     }
 
     // Subtle heartbeat pulse on security corridor emergency red light
@@ -578,7 +609,9 @@ export class World {
       const strobe = Math.sin(this.time * 52) > 0 ? 1.0 : 0.15;
       this.corridorRedLight.intensity = 4.2 + this.scareFlashIntensity * 14.0 * strobe;
       this.corridorRedBulbMat.emissiveIntensity = 2.2 + this.scareFlashIntensity * 6.0 * strobe;
+      this.scareRimLight.intensity = this.scareFlashIntensity * (1.7 + 0.8 * strobe);
     } else {
+      this.scareRimLight.intensity = 0;
       const idlePulse = 3.9 + Math.sin(this.time * 1.9) * 0.45;
       this.corridorRedLight.intensity = idlePulse;
       this.corridorRedBulbMat.emissiveIntensity = 2.0 + Math.sin(this.time * 1.9) * 0.3;
@@ -598,10 +631,21 @@ export class World {
     this.setElectricalPower(false);
     this.setKeycardVisible(true);
     this.setScareFlash(0);
+    this.scareRimLight.intensity = 0;
     this.apparition.visible = false;
   }
 
   public dispose(): void {
+    this.scene.remove(
+      this.hemiLight,
+      this.corridorRedLight,
+      this.receptionLight,
+      this.patientLight,
+      this.electricalLight,
+      this.securityRedLight,
+      this.exitGlowLight,
+      this.scareRimLight,
+    );
     this.textures.dispose();
     this.propFactory.dispose();
     if (this.envTexture) {
