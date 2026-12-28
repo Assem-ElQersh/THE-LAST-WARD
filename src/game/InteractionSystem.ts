@@ -55,7 +55,9 @@ export class InteractionSystem {
       // A blocker closer than the target occludes it. Keep blockers separate from
       // interactable meshes so an invisible target proxy cannot block itself.
       this.raycaster.far = Math.max(0, hit.distance - 0.05);
-      const blockerHits = this.raycaster.intersectObjects(blockerMeshes, true);
+      const blockerHits = this.raycaster
+        .intersectObjects(blockerMeshes, true)
+        .filter((blockerHit) => blockerHit.object !== hit.object);
       if (blockerHits.length > 0) continue;
 
       this.currentTarget = target;
