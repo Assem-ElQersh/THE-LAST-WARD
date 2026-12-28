@@ -30,7 +30,7 @@ export class InteractionSystem {
     this.meshToTarget.set(target.mesh, target);
   }
 
-  public update(canInteract: boolean, wallMeshes: THREE.Object3D[]): string | null {
+  public update(canInteract: boolean, blockerMeshes: THREE.Object3D[]): string | null {
     if (!canInteract) {
       this.currentTarget = null;
       return null;
@@ -52,10 +52,11 @@ export class InteractionSystem {
       const limit = target.maxDistance ?? DEFAULT_INTERACT_RANGE;
       if (hit.distance > limit) continue;
 
-      // Ensure no solid wall occludes the interactable
-      this.raycaster.far = hit.distance - 0.05;
-      const wallHits = this.raycaster.intersectObjects(wallMeshes, false);
-      if (wallHits.length > 0) continue;
+      // A blocker closer than the target occludes it. Keep blockers separate from
+      // interactable meshes so an invisible target proxy cannot block itself.
+      this.raycaster.far = Math.max(0, hit.distance - 0.05);
+      const blockerHits = this.raycaster.intersectObjects(blockerMeshes, true);
+      if (blockerHits.length > 0) continue;
 
       this.currentTarget = target;
       return target.getPrompt();
