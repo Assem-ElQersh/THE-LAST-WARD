@@ -14,6 +14,8 @@ import {
   isPointInAABB,
 } from './LevelData';
 import { GamePhase, GameStateManager } from './GameState';
+import { InteractionSystem } from './InteractionSystem';
+import * as THREE from 'three';
 
 function createLevelCollision(): CollisionSystem {
   const collision = new CollisionSystem(buildStaticColliders());
@@ -245,4 +247,59 @@ test('turning auxiliary power off again does not revoke an unlocked security doo
   assert.equal(gsm.toggleElectricalPower(), true);
   assert.equal(gsm.getSnapshot().electricalRestored, true);
   assert.equal(gsm.getSnapshot().securityDoorUnlocked, true);
+});
+
+
+test('interaction raycast rejects a target hidden behind a solid wall', () => {
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 20);
+  camera.position.set(0, 0, 0);
+  camera.lookAt(0, 0, -1);
+  camera.updateMatrixWorld(true);
+
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.2));
+  wall.position.set(0, 0, -1);
+  wall.updateMatrixWorld(true);
+
+  const targetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.2));
+  targetMesh.position.set(0, 0, -2);
+  targetMesh.updateMatrixWorld(true);
+
+  const interactions = new InteractionSystem(camera);
+  let invoked = false;
+  interactions.register({
+    id: 'behind-wall',
+    mesh: targetMesh,
+    isActive: () => true,
+    getPrompt: () => '[E] Hidden target',
+    onInteract: () => { invoked = true; },
+  });
+
+  assert.equal(interactions.update(true, [wall]), null);
+  assert.equal(interactions.triggerCurrent(), false);
+  assert.equal(invoked, false);
+});
+
+test('interaction raycast allows an unobstructed target and does not self-occlude it', () => {
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 20);
+  camera.position.set(0, 0, 0);
+  camera.lookAt(0, 0, -1);
+  camera.updateMatrixWorld(true);
+
+  const targetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.2));
+  targetMesh.position.set(0, 0, -2);
+  targetMesh.updateMatrixWorld(true);
+
+  const interactions = new InteractionSystem(camera);
+  let invoked = false;
+  interactions.register({
+    id: 'visible-target',
+    mesh: targetMesh,
+    isActive: () => true,
+    getPrompt: () => '[E] Visible target',
+    onInteract: () => { invoked = true; },
+  });
+
+  assert.equal(interactions.update(true, [targetMesh]), '[E] Visible target');
+  assert.equal(interactions.triggerCurrent(), true);
+  assert.equal(invoked, true);
 });
